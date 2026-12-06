@@ -6,6 +6,8 @@ export interface AuthSession {
   userId: string;
   expiresIn: number;
   refreshExpiresIn: number;
+  email?: string;
+  displayName?: string;
 }
 
 const STORAGE_KEY = "chat_client_session";
@@ -45,19 +47,49 @@ export function getSession(): AuthSession | null {
   }
 }
 
-export function saveSession(tokens: TokenResponse): AuthSession {
+export function saveSession(
+  tokens: TokenResponse,
+  meta?: { email?: string; displayName?: string },
+): AuthSession {
+  const existing = getSession();
+  const sameUser = existing?.userId === tokens.userId;
   const session: AuthSession = {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
     userId: tokens.userId,
     expiresIn: tokens.expiresIn,
     refreshExpiresIn: tokens.refreshExpiresIn,
+    email: meta?.email ?? (sameUser ? existing?.email : undefined),
+    displayName:
+      meta?.displayName ?? (sameUser ? existing?.displayName : undefined),
   };
   if (typeof window !== "undefined") {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     notify();
   }
   return session;
+}
+
+export function updateSessionProfile(meta: {
+  email?: string;
+  displayName?: string;
+}): void {
+  const existing = getSession();
+  if (!existing) return;
+  const nextEmail = meta.email ?? existing.email;
+  const nextName = meta.displayName ?? existing.displayName;
+  if (nextEmail === existing.email && nextName === existing.displayName) {
+    return;
+  }
+  const updated: AuthSession = {
+    ...existing,
+    email: nextEmail,
+    displayName: nextName,
+  };
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    notify();
+  }
 }
 
 export function clearSession(): void {

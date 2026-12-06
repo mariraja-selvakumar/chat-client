@@ -7,7 +7,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { MembersDrawer } from "@/components/chats/MembersDrawer";
 import { NewChatModal } from "@/components/chats/NewChatModal";
 import { ApiError } from "@/lib/api-client";
-import { clearSession } from "@/lib/auth-storage";
+import { clearSession, updateSessionProfile } from "@/lib/auth-storage";
 import {
   listChatMembers,
   listMessages,
@@ -120,6 +120,24 @@ export function ChatWorkspace({ activeChatId }: ChatWorkspaceProps) {
         const res = await listUserChats(session.userId);
         if (!cancelled) {
           setChats(res.items);
+          if (!session.displayName && res.items.length > 0) {
+            const selfChat = res.items.find(
+              (c) => c.type === "direct" && c.memberCount === 1,
+            );
+            if (selfChat?.participant?.displayName) {
+              updateSessionProfile({
+                displayName: selfChat.participant.displayName,
+              });
+            } else {
+              const firstMembers = await listChatMembers(res.items[0].id);
+              const me = firstMembers.items.find(
+                (m) => m.userId === session.userId,
+              );
+              if (!cancelled && me?.displayName) {
+                updateSessionProfile({ displayName: me.displayName });
+              }
+            }
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -146,6 +164,10 @@ export function ChatWorkspace({ activeChatId }: ChatWorkspaceProps) {
           setNextCursor(msgRes.nextCursor);
           setLastSeen(msgRes.lastSeen);
           setMembers(memRes.items);
+          const me = memRes.items.find((m) => m.userId === session.userId);
+          if (me?.displayName) {
+            updateSessionProfile({ displayName: me.displayName });
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -292,6 +314,12 @@ export function ChatWorkspace({ activeChatId }: ChatWorkspaceProps) {
           <Link href="/chats" className="text-sm font-semibold tracking-tight">
             chat-client
           </Link>
+          <div className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="font-medium text-slate-100">
+              {session.displayName ?? session.email ?? shortId(session.userId)}
+            </span>
+          </div>
           <div className="hidden items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs sm:flex">
             <span className="text-slate-400">My ID:</span>
             <code className="font-mono text-indigo-300">

@@ -34,7 +34,7 @@ export async function loginUser(payload: LoginRequest): Promise<TokenResponse> {
     body: payload,
     auth: false,
   });
-  saveSession(tokens);
+  saveSession(tokens, { email: payload.email });
   return tokens;
 }
 
